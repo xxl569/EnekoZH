@@ -7,38 +7,13 @@
 
 #import <AVFoundation/AVFoundation.h>
 #import <UIKit/UIKit.h>
+#import <notify.h>
 #import <roothide.h>
 #import <substrate.h>
 
 #import "../Preferences/NotificationKeys.h"
 #import "../Preferences/PreferenceKeys.h"
 #import "GcUniversal/GcImagePickerUtils.h"
-
-BOOL isLockScreenVisible = YES;
-BOOL isHomeScreenVisible = NO;
-BOOL isScreenOn = YES;
-BOOL isInCall = NO;
-BOOL isInLowPowerMode = NO;
-
-AVQueuePlayer *lockScreenPlayer;
-AVPlayerItem *lockScreenPlayerItem;
-AVPlayerLooper *lockScreenPlayerLooper;
-AVPlayerLayer *lockScreenPlayerLayer;
-
-AVQueuePlayer *homeScreenPlayer;
-AVPlayerItem *homeScreenPlayerItem;
-AVPlayerLooper *homeScreenPlayerLooper;
-AVPlayerLayer *homeScreenPlayerLayer;
-
-NSUserDefaults *preferences;
-BOOL pfEnabled;
-BOOL pfEnableLockScreenWallpaper;
-CGFloat pfLockScreenVolume;
-BOOL pfEnableHomeScreenWallpaper;
-CGFloat pfHomeScreenVolume;
-BOOL pfZoomWallpaper;
-BOOL pfMuteWhenMusicPlays;
-BOOL pfDisableInLowPowerMode;
 
 @interface CSCoverSheetViewController : UIViewController
 - (void)adjustFrame;
