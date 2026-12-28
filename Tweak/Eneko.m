@@ -668,11 +668,17 @@ static BOOL (*orig_NSProcessInfo_isLowPowerModeEnabled)(NSProcessInfo *self,
 	SEL _cmd);
 static BOOL override_NSProcessInfo_isLowPowerModeEnabled(NSProcessInfo *self,
 	SEL _cmd) {
+	BOOL currentState = orig_NSProcessInfo_isLowPowerModeEnabled(self, _cmd);
 	if (!pfDisableInLowPowerMode) {
-		return orig_NSProcessInfo_isLowPowerModeEnabled(self, _cmd);
+		isInLowPowerMode = currentState;
+		return currentState;
 	}
 
-	isInLowPowerMode = orig_NSProcessInfo_isLowPowerModeEnabled(self, _cmd);
+	if (currentState == isInLowPowerMode) {
+		return currentState;
+	}
+
+	isInLowPowerMode = currentState;
 
 	if (isInLowPowerMode) {
 		dispatch_async(dispatch_get_main_queue(), ^{
@@ -741,6 +747,13 @@ static void load_preferences() {
 		objectForKey:kPreferenceKeyDisableInLowPowerMode] boolValue];
 }
 
+static void safe_hook(const char *className, SEL selector, IMP replacement, IMP *original) {
+	Class cls = objc_getClass(className);
+	if (cls) {
+		MSHookMessageEx(cls, selector, replacement, original);
+	}
+}
+
 __attribute((constructor)) static void initialize() {
 	load_preferences();
 
@@ -749,113 +762,116 @@ __attribute((constructor)) static void initialize() {
 	}
 
 	if (pfEnableLockScreenWallpaper) {
-		class_addMethod(objc_getClass("CSCoverSheetViewController"),
-			@selector(adjustFrame),
-			(IMP)&CSCoverSheetViewController_adjustFrame, "v@:");
-		MSHookMessageEx(objc_getClass("CSCoverSheetViewController"),
-			@selector(viewDidLoad),
-			(IMP)&override_CSCoverSheetViewController_viewDidLoad,
-			(IMP *)&orig_CSCoverSheetViewController_viewDidLoad);
+		Class lsCls = objc_getClass("CSCoverSheetViewController");
+		if (lsCls) {
+			class_addMethod(lsCls,
+				@selector(adjustFrame),
+				(IMP)&CSCoverSheetViewController_adjustFrame, "v@:");
+			MSHookMessageEx(lsCls,
+				@selector(viewDidLoad),
+				(IMP)&override_CSCoverSheetViewController_viewDidLoad,
+				(IMP *)&orig_CSCoverSheetViewController_viewDidLoad);
+		}
 	}
 
 	if (pfEnableHomeScreenWallpaper) {
-		class_addMethod(objc_getClass("SBIconController"), @selector(adjustFrame),
-			(IMP)&SBIconController_adjustFrame, "v@:");
-		MSHookMessageEx(objc_getClass("SBIconController"), @selector(viewDidLoad),
-			(IMP)&override_SBIconController_viewDidLoad,
-			(IMP *)&orig_SBIconController_viewDidLoad);
-
-		class_addMethod(objc_getClass("SBHomeScreenViewController"), @selector(adjustFrame),
-			(IMP)&SBHomeScreenViewController_adjustFrame, "v@:");
-		MSHookMessageEx(objc_getClass("SBHomeScreenViewController"), @selector(viewDidLoad),
-			(IMP)&override_SBHomeScreenViewController_viewDidLoad,
-			(IMP *)&orig_SBHomeScreenViewController_viewDidLoad);
+		if (@available(iOS 17.0, *)) {
+			Class hs17Cls = objc_getClass("SBHomeScreenViewController");
+			if (hs17Cls) {
+				class_addMethod(hs17Cls, @selector(adjustFrame),
+					(IMP)&SBHomeScreenViewController_adjustFrame, "v@:");
+				MSHookMessageEx(hs17Cls, @selector(viewDidLoad),
+					(IMP)&override_SBHomeScreenViewController_viewDidLoad,
+					(IMP *)&orig_SBHomeScreenViewController_viewDidLoad);
+			}
+		} else {
+			Class iconCls = objc_getClass("SBIconController");
+			if (iconCls) {
+				class_addMethod(iconCls, @selector(adjustFrame),
+					(IMP)&SBIconController_adjustFrame, "v@:");
+				MSHookMessageEx(iconCls, @selector(viewDidLoad),
+					(IMP)&override_SBIconController_viewDidLoad,
+					(IMP *)&orig_SBIconController_viewDidLoad);
+			}
+		}
 	}
 
-	MSHookMessageEx(objc_getClass("CSCoverSheetViewController"),
+	safe_hook("CSCoverSheetViewController",
 		@selector(viewWillAppear:),
 		(IMP)&override_CSCoverSheetViewController_viewWillAppear,
 		(IMP *)&orig_CSCoverSheetViewController_viewWillAppear);
-	MSHookMessageEx(objc_getClass("CSCoverSheetViewController"),
+	safe_hook("CSCoverSheetViewController",
 		@selector(viewWillDisappear:),
 		(IMP)&override_CSCoverSheetViewController_viewWillDisappear,
 		(IMP *)&orig_CSCoverSheetViewController_viewWillDisappear);
-	MSHookMessageEx(objc_getClass("SBIconController"), @selector(viewWillAppear:),
-		(IMP)&override_SBIconController_viewWillAppear,
-		(IMP *)&orig_SBIconController_viewWillAppear);
-	MSHookMessageEx(objc_getClass("SBIconController"),
-		@selector(viewWillDisappear:),
-		(IMP)&override_SBIconController_viewWillDisappear,
-		(IMP *)&orig_SBIconController_viewWillDisappear);
-	MSHookMessageEx(objc_getClass("SBHomeScreenViewController"), @selector(viewWillAppear:),
-		(IMP)&override_SBHomeScreenViewController_viewWillAppear,
-		(IMP *)&orig_SBHomeScreenViewController_viewWillAppear);
-	MSHookMessageEx(objc_getClass("SBHomeScreenViewController"),
-		@selector(viewWillDisappear:),
-		(IMP)&override_SBHomeScreenViewController_viewWillDisappear,
-		(IMP *)&orig_SBHomeScreenViewController_viewWillDisappear);
-	MSHookMessageEx(
-		objc_getClass("CCUIModularControlCenterOverlayViewController"),
+	if (@available(iOS 17.0, *)) {
+		safe_hook("SBHomeScreenViewController", @selector(viewWillAppear:),
+			(IMP)&override_SBHomeScreenViewController_viewWillAppear,
+			(IMP *)&orig_SBHomeScreenViewController_viewWillAppear);
+		safe_hook("SBHomeScreenViewController", @selector(viewWillDisappear:),
+			(IMP)&override_SBHomeScreenViewController_viewWillDisappear,
+			(IMP *)&orig_SBHomeScreenViewController_viewWillDisappear);
+	} else {
+		safe_hook("SBIconController", @selector(viewWillAppear:),
+			(IMP)&override_SBIconController_viewWillAppear,
+			(IMP *)&orig_SBIconController_viewWillAppear);
+		safe_hook("SBIconController", @selector(viewWillDisappear:),
+			(IMP)&override_SBIconController_viewWillDisappear,
+			(IMP *)&orig_SBIconController_viewWillDisappear);
+	}
+	safe_hook("CCUIModularControlCenterOverlayViewController",
 		@selector(viewWillAppear:),
 		(IMP)&override_CCUIModularControlCenterOverlayViewController_viewWillAppear,
 		(IMP *)&orig_CCUIModularControlCenterOverlayViewController_viewWillAppear);
-	MSHookMessageEx(
-		objc_getClass("CCUIModularControlCenterOverlayViewController"),
+	safe_hook("CCUIModularControlCenterOverlayViewController",
 		@selector(viewWillDisappear:),
 		(IMP)&override_CCUIModularControlCenterOverlayViewController_viewWillDisappear,
 		(IMP *)&orig_CCUIModularControlCenterOverlayViewController_viewWillDisappear);
-	MSHookMessageEx(
-		objc_getClass("SBBacklightController"),
+	safe_hook("SBBacklightController",
 		@selector(turnOnScreenFullyWithBacklightSource:),
 		(IMP)&override_SBBacklightController_turnOnScreenFullyWithBacklightSource,
 		(IMP *)&orig_SBBacklightController_turnOnScreenFullyWithBacklightSource);
-	MSHookMessageEx(
-		objc_getClass("SBLockScreenManager"),
+	safe_hook("SBLockScreenManager",
 		@selector(lockUIFromSource:withOptions:),
 		(IMP)&override_SBLockScreenManager_lockUIFromSource_withOptions,
 		(IMP *)&orig_SBLockScreenManager_lockUIFromSource_withOptions);
-	MSHookMessageEx(
-		objc_getClass("SpringBoard"),
+	safe_hook("SpringBoard",
 		@selector(noteInterfaceOrientationChanged:duration:logMessage:),
 		(IMP)&override_SpringBoard_noteInterfaceOrientationChanged_duration_logMessage,
 		(IMP *)&orig_SpringBoard_noteInterfaceOrientationChanged_duration_logMessage);
-	MSHookMessageEx(objc_getClass("SBMediaController"), @selector(isPlaying),
+	safe_hook("SBMediaController", @selector(isPlaying),
 		(IMP)&override_SBMediaController_isPlaying,
 		(IMP *)&orig_SBMediaController_isPlaying);
-	MSHookMessageEx(objc_getClass("TUCall"), @selector(status),
+	safe_hook("TUCall", @selector(status),
 		(IMP)&override_TUCall_status, (IMP *)&orig_TUCall_status);
-	MSHookMessageEx(objc_getClass("SiriUIBackgroundBlurView"),
+	safe_hook("SiriUIBackgroundBlurView",
 		@selector(removeFromSuperview),
 		(IMP)&override_SiriUIBackgroundBlurView_removeFromSuperview,
 		(IMP *)&orig_SiriUIBackgroundBlurView_removeFromSuperview);
-	MSHookMessageEx(
-		objc_getClass("SBDashBoardCameraPageViewController"),
+	safe_hook("SBDashBoardCameraPageViewController",
 		@selector(viewWillAppear:),
 		(IMP)&override_SBDashBoardCameraPageViewController_viewWillAppear,
 		(IMP *)&orig_SBDashBoardCameraPageViewController_viewWillAppear);
-	MSHookMessageEx(
-		objc_getClass("SBDashBoardCameraPageViewController"),
+	safe_hook("SBDashBoardCameraPageViewController",
 		@selector(viewWillDisappear:),
 		(IMP)&override_SBDashBoardCameraPageViewController_viewWillDisappear,
 		(IMP *)&orig_SBDashBoardCameraPageViewController_viewWillDisappear);
-	MSHookMessageEx(objc_getClass("CSModalButton"), @selector(didMoveToWindow),
+	safe_hook("CSModalButton", @selector(didMoveToWindow),
 		(IMP)&override_CSModalButton_didMoveToWindow,
 		(IMP *)&orig_CSModalButton_didMoveToWindow);
-	MSHookMessageEx(objc_getClass("CSModalButton"),
+	safe_hook("CSModalButton",
 		@selector(removeFromSuperview),
 		(IMP)&override_CSModalButton_removeFromSuperview,
 		(IMP *)&orig_CSModalButton_removeFromSuperview);
-	MSHookMessageEx(
-		objc_getClass("SBLockScreenEmergencyCallViewController"),
+	safe_hook("SBLockScreenEmergencyCallViewController",
 		@selector(viewWillAppear:),
 		(IMP)&override_SBLockScreenEmergencyCallViewController_viewWillAppear,
 		(IMP *)&orig_SBLockScreenEmergencyCallViewController_viewWillAppear);
-	MSHookMessageEx(
-		objc_getClass("SBLockScreenEmergencyCallViewController"),
+	safe_hook("SBLockScreenEmergencyCallViewController",
 		@selector(viewWillDisappear:),
 		(IMP)&override_SBLockScreenEmergencyCallViewController_viewWillDisappear,
 		(IMP *)&orig_SBLockScreenEmergencyCallViewController_viewWillDisappear);
-	MSHookMessageEx(objc_getClass("NSProcessInfo"),
+	safe_hook("NSProcessInfo",
 		@selector(isLowPowerModeEnabled),
 		(IMP)&override_NSProcessInfo_isLowPowerModeEnabled,
 		(IMP *)&orig_NSProcessInfo_isLowPowerModeEnabled);

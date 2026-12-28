@@ -68,10 +68,24 @@
 }
 
 - (void)respring {
-	NSTask *task = [[NSTask alloc] init];
-	[task setLaunchPath:jbroot(@"/usr/bin/killall")];
-	[task setArguments:@[@"backboardd"]];
-	[task launch];
+	NSFileManager *fm = [NSFileManager defaultManager];
+	NSString *sbreloadPath = jbroot(@"/usr/bin/sbreload");
+	NSString *killallPath = jbroot(@"/usr/bin/killall");
+	@try {
+		NSTask *task = [[NSTask alloc] init];
+		if ([fm isExecutableFileAtPath:sbreloadPath]) {
+			[task setLaunchPath:sbreloadPath];
+			[task setArguments:@[]];
+		} else if ([fm isExecutableFileAtPath:killallPath]) {
+			[task setLaunchPath:killallPath];
+			[task setArguments:@[@"backboardd"]];
+		} else {
+			return;
+		}
+		[task launch];
+	} @catch (NSException *exception) {
+		NSLog(@"[Eneko] respring failed: %@", exception);
+	}
 }
 
 - (void)resetPrompt {
