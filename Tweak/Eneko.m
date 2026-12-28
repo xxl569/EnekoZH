@@ -775,7 +775,7 @@ __attribute((constructor)) static void initialize() {
 	}
 
 	if (pfEnableHomeScreenWallpaper) {
-		if (@available(iOS 17.0, *)) {
+		if ([[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 17) {
 			Class hs17Cls = objc_getClass("SBHomeScreenViewController");
 			if (hs17Cls) {
 				class_addMethod(hs17Cls, @selector(adjustFrame),
@@ -804,7 +804,7 @@ __attribute((constructor)) static void initialize() {
 		@selector(viewWillDisappear:),
 		(IMP)&override_CSCoverSheetViewController_viewWillDisappear,
 		(IMP *)&orig_CSCoverSheetViewController_viewWillDisappear);
-	if (@available(iOS 17.0, *)) {
+	if ([[NSProcessInfo processInfo] operatingSystemVersion].majorVersion >= 17) {
 		safe_hook("SBHomeScreenViewController", @selector(viewWillAppear:),
 			(IMP)&override_SBHomeScreenViewController_viewWillAppear,
 			(IMP *)&orig_SBHomeScreenViewController_viewWillAppear);
