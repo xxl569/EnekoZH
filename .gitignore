@@ -2,3 +2,5 @@
 .theos
 .vscode
 packages/
+
+dist/
