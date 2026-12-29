@@ -4,7 +4,7 @@ Depends: firmware (>= 15.0), mobilesubstrate, preferenceloader, com.mrgcgamer.li
 Conflicts: love.litten.eneko, dev.traurige.eneko, cafe.kirameki.yuzu.eneko
 Replaces: love.litten.eneko, dev.traurige.eneko, cafe.kirameki.yuzu.eneko
 Provides: dev.traurige.eneko
-Version: 1.5+zh.roothide3
+Version: 1.5+zh.roothide4
 Architecture: iphoneos-arm64e
 Description: iOS 动态视频壁纸插件完整中文防卡死加固版（主线程安全状态机、内核息屏与前台应用自动暂停、消除通话与媒体高频死锁、自动释放硬件解码器），原生 jbroot roothide 适配与 arm64 + arm64e 双架构通用（支持 iPhone 8 Plus / SE 3 / 11 等设备）。
 Maintainer: xxl569
